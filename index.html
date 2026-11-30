@@ -1589,7 +1589,7 @@ function startFilm(){if(S.stage!=='countdown')return;var lv=S.live[S.hall];
 var YTP=null,ytReady=false,ytOn=false,ytFail=null;
 function ytId(u){var m=/(?:youtu\.be\/|v=|embed\/)([\w-]{11})/.exec(u||'');return m?m[1]:null}
 function ytLoadApi(cb){if(window.YT&&YT.Player){cb();return}var prev=window.onYouTubeIframeAPIReady;window.onYouTubeIframeAPIReady=function(){if(prev)try{prev()}catch(e){}cb()};if(!document.getElementById('ytapi')){var sc=document.createElement('script');sc.id='ytapi';sc.src='https://www.youtube.com/iframe_api';sc.onerror=function(){ytFallback()};document.head.appendChild(sc)}}
-var ON_SITE='https://juen2.github.io/on-cinema/';
+var ON_SITE='https://on-cinema.github.io/';
 function ytFallback(){if(ytOn)return;clearTimeout(ytFail);if(S.stage!=='playing'||!S.film.yt)return;var t=$('#ytTap'),api=!!((window.YT&&YT.Player&&YTP)||VMP);
   if(api){ytBoxMode('tap');t.querySelector('b').textContent='▶ 눌러서 상영 시작';t.querySelector('small').textContent='화면을 한 번 누르면 스크린에서 바로 이어서 상영돼요.';t.dataset.m='play';t.style.pointerEvents='none'}
   else if(/claude\.ai|claudeusercontent|anthropic/.test(location.hostname)||location.protocol==='file:'){ytBoxMode(null);t.querySelector('b').textContent='온 CINEMA 웹사이트에서 상영 중';t.querySelector('small').textContent='이 화면에서는 유튜브 상영이 막혀 있어요. 눌러서 같은 상영관으로 이동하세요.';t.dataset.m='site';t.style.pointerEvents=''}
