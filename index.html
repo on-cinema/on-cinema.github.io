@@ -685,6 +685,32 @@ input[type=range]{width:100%;accent-color:var(--seat)}
 .miniprinter i{position:absolute;left:26px;right:26px;bottom:14px;height:8px;border-radius:0;background:#26261F;box-shadow:inset 0 3px 5px #000}
 .miniprinter b{position:absolute;left:24px;top:18px;width:8px;height:8px;border-radius:50%;background:#3DDC84}
 @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+/* 간편 예매 */
+#ezM .ezbox{background:#fff;width:min(880px,100%);padding:22px 24px 24px;box-shadow:0 30px 80px rgba(0,0,0,.4)}
+.ezsteps{display:flex;gap:6px;list-style:none;margin:14px 0 6px;padding:0;counter-reset:ez}
+.ezsteps li{flex:1;padding:9px 6px;border-bottom:3px solid #e3e0da;color:#9a958d;font-size:14px;font-weight:700;text-align:center}
+.ezsteps li.on{border-color:#E8114E;color:#111}.ezsteps li.done{border-color:#111;color:#111}
+.ezpick{margin:8px 0 14px;font-size:14px;color:#555;min-height:20px}.ezpick b{color:#111}
+.ezq{margin:6px 0 12px;font-size:20px;font-weight:700}
+.ezfilms{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.ezfilm{border:1px solid #ddd;background:#fff;padding:0;text-align:left;cursor:pointer;font:inherit;color:#111}
+.ezfilm img{display:block;width:100%;aspect-ratio:2/3;object-fit:cover;background:#222}
+.ezfilm span{display:block;padding:8px 10px 2px;font-weight:700;font-size:14px;line-height:1.35}.ezfilm small{display:block;padding:0 10px 10px;color:#777;font-size:12px}
+.ezfilm:hover,.ezhall:hover,.eztime:hover{outline:3px solid #E8114E;outline-offset:-3px}
+.ezhalls{display:grid;gap:10px}
+.ezhall{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid #ddd;background:#fff;padding:16px 18px;text-align:left;cursor:pointer;font:inherit;color:#111}
+.ezhall b{font-size:18px}.ezhall small{color:#666;font-size:13px}.ezhall i{font-style:normal;color:#E8114E;font-weight:700;font-size:20px}
+.eztimes{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.eztime{border:1px solid #ddd;background:#fff;padding:16px 10px;cursor:pointer;font:inherit;color:#111;text-align:center}
+.eztime b{display:block;font-size:22px}.eztime small{display:block;color:#777;font-size:12px;margin-top:4px}
+.ezfoot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;gap:10px}
+.ezback{border:1px solid #ccc;background:#fff;font:inherit;font-size:14px;padding:10px 16px;cursor:pointer}
+.ezhint{font-size:13px;color:#777}
+/* 티켓 꾸미기: 꼭 필요한 것만 위에, 나머지는 접어 두기 */
+#v-ticket details.more{padding:0}#v-ticket details.more>summary{cursor:pointer;padding:14px 16px;font-weight:700;list-style:none}#v-ticket details.more>summary::after{content:' ＋';color:var(--gold,#E2B66B)}#v-ticket details.more[open]>summary::after{content:' －'}
+#v-ticket details.more>.inner{padding:0 16px 14px}#v-ticket details.more .card{border:0;padding:0;margin:12px 0 0;background:none;box-shadow:none}
+.tksteps{display:flex;flex-wrap:wrap;gap:8px 18px;margin:10px 0 0;padding:0;list-style:none;font-size:15px}.tksteps b{display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;background:#E8114E;color:#fff;margin-right:6px;font-size:13px}
 </style>
 </head>
 <body>
@@ -804,6 +830,13 @@ input[type=range]{width:100%;accent-color:var(--seat)}
   </div>
 </section>
 
+<div class="schedm" id="ezM" hidden role="dialog" aria-labelledby="ezH"><div class="ezbox">
+  <div class="schtop"><h2 id="ezH">예매하기</h2><button class="schx" type="button" id="ezX">닫기 ✕</button></div>
+  <ol class="ezsteps" id="ezSteps"><li>1 영화</li><li>2 상영관</li><li>3 시간</li><li>4 좌석</li></ol>
+  <p class="ezpick" id="ezPick"></p>
+  <div id="ezBody"></div>
+  <div class="ezfoot"><button class="ezback" type="button" id="ezBack">← 이전</button><span class="ezhint" id="ezHint"></span></div>
+</div></div>
 <div id="intro" role="dialog" aria-label="나의 영화제 오프닝"><div class="ih l"></div><div class="ih r"></div><div class="icore"><p class="ik">WATCHA FILM FESTIVAL 2027</p><p class="it">나의 영화제</p><p class="is">당신의 ‘보고싶어요’가 올해의 상영작입니다</p><button class="btn gold" id="introGo" type="button">커튼 열고 입장하기</button></div></div>
 <div id="curtain" role="region" aria-label="커튼. 양옆으로 끌어서 열 수 있어요." tabindex="0">
   <div class="half l" id="cl"></div>
@@ -974,7 +1007,57 @@ var DT=(function(){var d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,dd=d.getD
 var $=function(s){return document.querySelector(s)};
 var $$=function(s){return Array.prototype.slice.call(document.querySelectorAll(s))};
 var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function use(n){try{if(window.claude&&window.claude.use)return window.claude.use(n).catch(function(){return null})}catch(e){}return Promise.resolve(null)}
+/* ===== 같이 보기: 무료 공개 MQTT 서버로 실시간 접속(가입·비용 없음) =====
+   - 접속 중인 관객의 상태(어느 관·좌석·시작 시각)를 서로 주고받아요.
+   - 예매한 좌석은 오늘 날짜로 서버에 남겨서, 나중에 들어온 사람에게도 회색(슬레이트)으로 보여요.
+   - 개인정보(실명·연락처)는 보내지 않아요. 닉네임·좌석·상영관만 오가요. */
+var MQ=(function(){
+  var NS='oncinema-watcha-2027/v1/',BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+  var cid=null;try{cid=localStorage.getItem('oc-cid')}catch(e){}if(!cid||!/^oc[a-z0-9]{6,20}$/.test(cid)){cid='oc'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);try{localStorage.setItem('oc-cid',cid)}catch(e){}}
+  var ws=null,up=false,bi=0,buf=new Uint8Array(0),pid=1,ping=null,retry=null;
+  var me={},peers={},bk={},peerCb=[],connCb=[],evCb={},pubT=null,hb=null,fireT=null,lastJoin={};
+  var enc=new TextEncoder(),dec=new TextDecoder();
+  function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
+  function hk(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
+  function vlen(n){var o=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o}
+  function str(s){var b=enc.encode(s);return [b.length>>8,b.length&255].concat(Array.from(b))}
+  function pkt(h,body){return new Uint8Array([h].concat(vlen(body.length),body))}
+  function send(u){try{if(ws&&ws.readyState===1)ws.send(u)}catch(e){}}
+  function publish(topic,obj,retain){var pl=obj==null?[]:Array.from(enc.encode(JSON.stringify(obj)));send(pkt(0x30|(retain?1:0),str(topic).concat(pl)))}
+  function subscribe(t){var id=pid++;send(pkt(0x82,[id>>8,id&255].concat(str(t),[0])))}
+  function connect(){clearTimeout(retry);var url=BROKERS[bi%BROKERS.length];try{ws=new WebSocket(url,['mqtt'])}catch(e){fail();return}ws.binaryType='arraybuffer';buf=new Uint8Array(0);
+    var to=setTimeout(function(){if(!up){try{ws.close()}catch(e){}}},9000);
+    ws.onopen=function(){var willT=str(NS+'p/'+cid),will=[0,0];// 빈 retained → 나가면 내 상태 지워짐
+      var flags=0x02|0x04|0x20;// clean session + will + will retain
+      var body=[0,4,77,81,84,84,4,flags,0,45].concat(str(cid),willT,will);send(pkt(0x10,body))};
+    ws.onmessage=function(e){var a=new Uint8Array(e.data),n=new Uint8Array(buf.length+a.length);n.set(buf);n.set(a,buf.length);buf=n;parse()};
+    ws.onclose=function(){clearTimeout(to);var was=up;up=false;clearInterval(ping);if(was)connCb.forEach(function(f){try{f(false)}catch(x){}});fail()};
+    ws.onerror=function(){}}
+  function fail(){bi++;clearTimeout(retry);retry=setTimeout(connect,up?1000:Math.min(15000,1500*bi))}
+  function parse(){while(buf.length>=2){var mul=1,len=0,i=1,b;do{if(i>=buf.length)return;b=buf[i++];len+=(b&127)*mul;mul*=128}while(b&128);if(buf.length<i+len)return;var h=buf[0],p=buf.slice(i,i+len);buf=buf.slice(i+len);onPkt(h,p)}}
+  function onPkt(h,p){var t=h>>4;
+    if(t===2){if(p[1]!==0){try{ws.close()}catch(e){}return}up=true;bi=0;subscribe(NS+'p/+');subscribe(NS+'bk/'+today()+'/#');subscribe(NS+'e');clearInterval(ping);ping=setInterval(function(){send(new Uint8Array([0xC0,0]))},20000);pubMe();connCb.forEach(function(f){try{f(true)}catch(x){}});fire()}
+    else if(t===3){var tl=(p[0]<<8)|p[1],topic=dec.decode(p.slice(2,2+tl)),off=2+tl;if(h&6)off+=2;var raw=p.slice(off),d=null;if(raw.length){try{d=JSON.parse(dec.decode(raw))}catch(e){return}}onMsg(topic,d)}}
+  function onMsg(topic,d){var r=topic.slice(NS.length);
+    if(r.indexOf('p/')===0){var id=r.slice(2);if(id===cid)return;if(!d||!d.p){if(peers[id]){delete peers[id];fire()}return}var isNew=!peers[id];peers[id]={at:+d.at||Date.now(),p:d.p};if(isNew)lastJoin[id]=1;fire()}
+    else if(r.indexOf('bk/')===0){if(!d||typeof d.k!=='string'||typeof d.s!=='string')return;(bk[d.k]=bk[d.k]||{})[d.s]={n:String(d.n||'관객').slice(0,10),c:d.c,at:+d.at||0};fire()}
+    else if(r==='e'){if(!d||d.c===cid||typeof d.t!=='string')return;(evCb[d.t]||[]).forEach(function(f){try{f({data:d.d,isMe:false,peer:d.c})}catch(x){}})}}
+  function list(){var now=Date.now(),out=[{peer:cid,isMe:true,kind:'viewer',presence:me}];Object.keys(peers).forEach(function(id){var q=peers[id];if(now-q.at>45000){delete peers[id];return}out.push({peer:id,isMe:false,kind:'viewer',presence:q.p})});return out}
+  function fire(){clearTimeout(fireT);fireT=setTimeout(function(){var joined=Object.keys(lastJoin).map(function(id){return peers[id]?{peer:id,isMe:false,kind:'viewer',presence:peers[id].p}:null}).filter(Boolean);lastJoin={};var ch={peers:list(),joined:joined};peerCb.forEach(function(f){try{f(ch)}catch(x){}})},150)}
+  function pubMe(){if(!up)return;publish(NS+'p/'+cid,{p:me,at:Date.now()},true)}
+  hb=setInterval(function(){pubMe();fire()},12000);
+  addEventListener('pagehide',function(){try{publish(NS+'p/'+cid,null,true);send(new Uint8Array([0xE0,0]))}catch(e){}});
+  var room={presence:function(p){Object.keys(p||{}).forEach(function(k){me[k]=p[k]});clearTimeout(pubT);pubT=setTimeout(pubMe,120);fire();return Promise.resolve()},
+    onPeers:function(cb){peerCb.push(cb);fire()},onConnection:function(cb){connCb.push(cb)},
+    on:function(t,cb){(evCb[t]=evCb[t]||[]).push(cb)},emit:function(t,d){if(up)publish(NS+'e',{t:t,d:d,c:cid},false);(evCb[t]||[]).forEach(function(f){try{f({data:d,isMe:true})}catch(x){}});return Promise.resolve()},
+    connected:function(){return up}};
+  function book(key,seat,name){if(!key||!seat)return;var k=String(key),s=String(seat);(bk[k]=bk[k]||{})[s]={n:name,c:cid,at:Date.now()};var go=function(){publish(NS+'bk/'+today()+'/'+hk(k)+'/'+s,{k:k,s:s,n:String(name||'관객').slice(0,10),c:cid,at:Date.now()},true)};if(up)go();else{var t=setInterval(function(){if(up){clearInterval(t);go()}},1000)}}
+  function booked(key){return bk[key]||{}}
+  connect();
+  return {room:room,book:book,booked:booked,cid:cid,up:function(){return up}};
+})();
+
+function use(n){try{if(window.claude&&window.claude.use)return window.claude.use(n).catch(function(){return null})}catch(e){}if(n==='room')return Promise.resolve(MQ.room);return Promise.resolve(null)}
 function toast(t){var el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(function(){el.hidden=true},3000)}
 function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
 function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
@@ -1248,7 +1331,7 @@ function stopGL(){running=false}
   addEventListener('pointermove',function(e){if(!dn)return;G.yaw=clamp(dn.yaw-(e.clientX-dn.x)/400,-.7,.7);G.pitch=clamp(dn.pitch-(e.clientY-dn.y)/320,-1.75,.6)});addEventListener('pointerup',function(){dn=null})})();
 
 /* ================= 로비 ================= */
-function openQuick(o){o=o||{};document.body.classList.add('qopen');if(o.film){S.pick.film=o.film;var f=filmById(o.film);$('#pickIn').value=f.t;$('#pickLog').textContent=rtTxt(f)+' · '+f.log;$$('#pedia2 button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('aria-label')==='예시 작품 '+f.t?'true':'false')})}
+function openQuick(o){o=o||{};if(!o.legacy){ezOpen(o);return}document.body.classList.add('qopen');if(o.film){S.pick.film=o.film;var f=filmById(o.film);$('#pickIn').value=f.t;$('#pickLog').textContent=rtTxt(f)+' · '+f.log;$$('#pedia2 button').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('aria-label')==='예시 작품 '+f.t?'true':'false')})}
   if(o.hall){S.pick.hall=o.hall;$$('#halls .hall').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.h===o.hall?'true':'false')})}
   if(o.time){S.pick.time=o.time;$$('#wTime button').forEach(function(x){x.setAttribute('aria-pressed',x.dataset.t===o.time?'true':'false')})}wizUpdate()}
 function closeQuick(){document.body.classList.remove('qopen')}
@@ -1449,7 +1532,7 @@ function wizUpdate(){var P=S.pick;var pf=pickedFilm();$('#sumTime').textContent=
   var st=$$('.steps li');st.forEach(function(li,i){li.classList.toggle('on',i===(!P.time?0:!P.hall?1:3))})}
 $('#toSeat').addEventListener('click',function(){var h=S.pick.hall;if(!h)return;setLayout(h);S.hall=h;S.flow='wizard';S.sel=null;openBooking()});
 function bookSeat(id){if(!parseSeat(id))return;if(takenMap()[id]){toast(id+' 좌석은 방금 다른 관객이 예매했어요. 다른 자리를 골라주세요.');S.sel=null;buildGrid();return}closeQuick();var sesK=curSesKey();setTimeout(function(){saveBooking(sesK,id)},0);var f=pickedFilm(),h=S.pick.hall;S.booking={time:S.pick.time,hall:h,film:f,seat:id,watched:false,img:null};(function(){var bk=bkKey(S.booking);if(S.order){if(S.order.bk&&S.order.bk!==bk)S.order=null;else if(!S.order.bk)S.order.bk=bk}})();S.flow=null;$('#booking').hidden=true;S.hall=null;
-  DIY='ticket';setTimeout(function(){setDiy('ticket','thermal')},0);TK.tpl='thermal';TK.color=0;TK.filter='auto';TK.title=f.t;TK.photo=f.tkPhoto||f.img;TK.fit=!!f.tkFit;TK.hall=HALLS[h].name;TK.seat=id;TK.slot=S.pick.time;TK.zoom=1;TK.ox=0;TK.oy=0;setTimeout(function(){try{fitUI()}catch(e){}},0);lockDIY();location.hash='#ticket';setTimeout(function(){toast('예매 완료! 티켓 이미지를 꾸미고 발권하세요.');openSnack()},500)}
+  DIY='ticket';setTimeout(function(){setDiy('ticket','thermal')},0);TK.tpl='thermal';TK.color=0;TK.filter='auto';TK.title=f.t;TK.photo=f.tkPhoto||f.img;TK.fit=!!f.tkFit;TK.hall=HALLS[h].name;TK.seat=id;TK.slot=S.pick.time;TK.zoom=1;TK.ox=0;TK.oy=0;setTimeout(function(){try{fitUI()}catch(e){}},0);lockDIY();location.hash='#ticket';setTimeout(function(){try{tkDraw()}catch(e){}$('#issueBtn').click()},700)}
 function lockDIY(){var b=S.booking;if(!b)return;$('#fTitle').value=b.film.t;$('#fSeat').value=b.seat;$('#fTitle').disabled=true;$('#fSeat').disabled=true;$('#sHall').closest('.f').hidden=true;$('#sSlot').closest('.f').hidden=true;
   var bc=$('#bookCard');bc.hidden=false;$('#bookSum').textContent='《'+b.film.t+'》 · '+DT.md+' '+b.time+' · '+HALLS[b.hall].full+' · '+b.seat+' 좌석';$('#issueBtn').textContent=b.watched?'다시 발권하기':'발권하기'}
 function lobbyCounts(){HALL_ORDER.forEach(function(h){var n=S.peers.filter(function(p){return p.kind==='viewer'&&p.presence&&p.presence.hall===h}).length;var el=$('#cnt-'+h);if(el)el.textContent='지금 입장한 관객 '+n+'명'})}
@@ -1495,10 +1578,11 @@ function takenMap(){var key=curSesKey(),m={};if(!key)return m;var now=Date.now()
   S.peers.forEach(function(p){if(p.isMe||p.kind!=='viewer'||!p.presence)return;var pr=p.presence;
     if(typeof pr.bk==='string'){var i=pr.bk.lastIndexOf('|');if(pr.bk.slice(0,i)===key)m[pr.bk.slice(i+1)]={who:peerName(p),live:false}}
     var pk=pr.ses||((pr.fid&&pr.hall)?(pr.fid+'|'+pr.hall+'|'+(pr.tm||'')):null);if(pk===key&&typeof pr.seat==='string')m[pr.seat]={who:peerName(p),live:true}});
+  try{var sb=MQ.booked(key);Object.keys(sb).forEach(function(st){if(sb[st].c!==MQ.cid&&!m[st]&&parseSeat(st))m[st]={who:sb[st].n,live:false}})}catch(e){}
   (wallDocs||[]).forEach(function(doc){if(doc.id===S.myId)return;var d=doc.data()||{};var b=d.bk;if(b&&typeof b.ses==='string'&&b.ses===key&&typeof b.seat==='string'&&parseSeat(b.seat)&&now-(+b.at||0)<12*3600e3&&!m[b.seat])m[b.seat]={who:(typeof d.n==='string'&&d.n)?d.n.slice(0,12):'관객',live:false}});
   return m}
 function takenSig(){return Object.keys(takenMap()).sort().join(',')}
-function saveBooking(key,seat){presence({bk:key+'|'+seat});if(!S.db||!S.myId)return;var ref=S.db.doc('wall/'+S.myId);ref.get().then(function(sn){var o=sn.exists?(sn.data()||{}):{};o.bk={ses:key,seat:seat,at:Date.now()};if(!Array.isArray(o.posts))o.posts=[];return ref.set(o)}).catch(function(){})}
+function saveBooking(key,seat){presence({bk:key+'|'+seat});try{MQ.book(key,seat,S.nick||S.myName)}catch(e){}if(!S.db||!S.myId)return;var ref=S.db.doc('wall/'+S.myId);ref.get().then(function(sn){var o=sn.exists?(sn.data()||{}):{};o.bk={ses:key,seat:seat,at:Date.now()};if(!Array.isArray(o.posts))o.posts=[];return ref.set(o)}).catch(function(){})}
 var slateSig='';function updateSlates(){if(!G||!G.hallG||!S.hall||S.flow==='wizard')return;var tm=takenMap();var ids=Object.keys(tm).filter(function(id){return !tm[id].live&&id!==S.seat});var sig=S.hall+':'+ids.sort().join(',');if(sig===slateSig&&G.slateG&&G.slateG.parent)return;slateSig=sig;if(G.slateG&&G.slateG.parent)G.slateG.parent.remove(G.slateG);var gr=new THREE.Group();G.slateG=gr;
   var bodyM=new THREE.MeshStandardMaterial({color:0x111111,roughness:.6}),topM=new THREE.MeshStandardMaterial({map:stripes(),roughness:.6}),txtM=new THREE.MeshBasicMaterial({color:0xF4EFE6});
   ids.forEach(function(id){var p=parseSeat(id);if(!p)return;var o=new THREE.Group();var body=new THREE.Mesh(new THREE.BoxGeometry(.34,.24,.03),bodyM);o.add(body);var line=new THREE.Mesh(new THREE.PlaneGeometry(.26,.012),txtM);line.position.set(0,.02,.017);o.add(line);var line2=line.clone();line2.position.y=-.04;o.add(line2);var top=new THREE.Mesh(new THREE.BoxGeometry(.35,.06,.035),topM);top.position.set(0,.16,0);top.rotation.z=.18;o.add(top);
@@ -2068,6 +2152,24 @@ function route(){var h=location.hash.replace('#','');if(VIEWS.indexOf(h)<0)h='ho
   if(h==='store'){renderStore(curCat);renderCart()}if(h==='ticket')tkDraw();if(h==='wall'){renderWall(wallItems());srvLoad()}window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 
+
+/* ================= 간편 예매: 영화 → 상영관 → 시간 → 좌석, 한 화면씩 ================= */
+var ezN=1;
+function ezOpen(o){o=o||{};S.pick={film:o.film||null,hall:o.hall||null,time:null};$('#ezM').hidden=false;ezStep(S.pick.film?(S.pick.hall?3:2):1)}
+function ezClose(){$('#ezM').hidden=true}
+function ezStep(n){ezN=n;var B=$('#ezBody');B.textContent='';$$('#ezSteps li').forEach(function(li,k){li.className=k+1<n?'done':(k+1===n?'on':'')});
+  var P=S.pick,f=P.film?filmById(P.film):null,parts=[];if(f)parts.push('《'+f.t+'》');if(P.hall)parts.push(HALLS[P.hall].full);$('#ezPick').textContent=parts.length?'선택: '+parts.join(' · '):'';
+  $('#ezBack').style.visibility=n>1?'visible':'hidden';var q=mkEl('p','ezq');B.appendChild(q);
+  if(n===1){q.textContent='어떤 영화를 볼까요?';$('#ezHint').textContent='포스터를 누르면 다음으로 넘어가요';var g=mkEl('div','ezfilms');var ORD=['gwaje','chicken','talk','dream'];var list=FILMS.slice().sort(function(a,b){var x=ORD.indexOf(a.id),y=ORD.indexOf(b.id);return (x<0?99:x)-(y<0?99:y)});
+    list.forEach(function(F){var b=mkEl('button','ezfilm');b.type='button';var im=document.createElement('img');im.src=F.poster||F.img;im.alt='';b.appendChild(im);b.appendChild(mkEl('span',null,F.t));b.appendChild(mkEl('small',null,rtTxt(F)+' · '+ageTxt(F)));b.addEventListener('click',function(){S.pick.film=F.id;ezStep(2)});g.appendChild(b)});B.appendChild(g)}
+  else if(n===2){q.textContent='어느 상영관에서 볼까요?';$('#ezHint').textContent='상영관마다 화면과 의자가 달라요';var g2=mkEl('div','ezhalls');HALL_ORDER.forEach(function(h){var C=HALLS[h];var b=mkEl('button','ezhall');b.type='button';var d=mkEl('div');d.appendChild(mkEl('b',null,C.full));d.appendChild(document.createElement('br'));d.appendChild(mkEl('small',null,C.sub));b.appendChild(d);b.appendChild(mkEl('i',null,'›'));b.addEventListener('click',function(){S.pick.hall=h;ezStep(3)});g2.appendChild(b)});B.appendChild(g2)}
+  else{q.textContent='몇 시에 볼까요?';$('#ezHint').textContent='시간을 누르면 좌석 고르기로 넘어가요';var g3=mkEl('div','eztimes');['AM 10:00','PM 1:30','PM 4:50','PM 7:30','PM 10:00','PM 11:30'].forEach(function(t){var b=mkEl('button','eztime');b.type='button';b.appendChild(mkEl('b',null,t.replace('AM ','오전 ').replace('PM ','오후 ')));b.appendChild(mkEl('small',null,'잔여 '+seatsLeft(P.hall,t)+'석'));b.addEventListener('click',function(){S.pick.time=t;ezGo()});g3.appendChild(b)});B.appendChild(g3)}}
+function ezGo(){var f=filmById(S.pick.film);$('#pickIn').value=f.t;try{wizUpdate()}catch(e){}ezClose();var tb=$('#toSeat');tb.disabled=false;tb.click()}
+$('#ezX').addEventListener('click',ezClose);$('#ezBack').addEventListener('click',function(){if(ezN>1)ezStep(ezN-1)});$('#ezM').addEventListener('click',function(e){if(e.target===this)ezClose()});
+/* 티켓 꾸미기: 템플릿·닉네임·사진만 위에, 나머지는 '더 꾸미기'로 접기 */
+(function(){try{var ctrl=$('#v-ticket .ctrl');var det=document.createElement('details');det.className='card more';var sm=document.createElement('summary');sm.textContent='더 꾸미기 (선택) · 색 · 필터 · 문구';det.appendChild(sm);var inner=mkEl('div','inner');det.appendChild(inner);
+  var mv=function(el){if(el)inner.appendChild(el)};mv($('#sReason').closest('.f'));mv($('#fZoom').closest('.f'));mv($('#sFit').closest('.f'));mv($('#sFilter').closest('.f'));mv($('#sw').closest('.card'));mv($('#pedia').closest('.card'));ctrl.appendChild(det);
+  var ph=$('#v-ticket .phead p');if(ph){ph.textContent='';var ol=mkEl('ol','tksteps');[['1','위에서 마음에 드는 모양 고르기'],['2','(선택) 내 사진 넣기'],['3','발권하기 누르기']].forEach(function(x){var li=document.createElement('li');li.appendChild(mkEl('b',null,x[0]));li.appendChild(document.createTextNode(x[1]));ol.appendChild(li)});ph.parentNode.replaceChild(ol,ph)}}catch(e){}})();
 /* ================= 시작 ================= */
 try{var ss=localStorage.getItem('wff-style');if(STYLES[ss])S.style=ss;var nk=localStorage.getItem('wff-nick');if(nk)S.nick=nk}catch(e){}
 G=initGL();if(G)G.fill=true;buildLobby();$('#intro').classList.add('gone');(function(){var r=$('#pOffer');if(r.parentNode!==document.body)document.body.appendChild(r)})();buildTpls();buildSw();try{$('#sHall').closest('.f').hidden=true;$('#sSlot').closest('.f').hidden=true}catch(e){}(function(){var r=$('#review');if(r&&r.parentNode!==document.body)document.body.appendChild(r)})();route();
