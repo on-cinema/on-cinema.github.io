@@ -1012,49 +1012,49 @@ var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
    - 예매한 좌석은 오늘 날짜로 서버에 남겨서, 나중에 들어온 사람에게도 회색(슬레이트)으로 보여요.
    - 개인정보(실명·연락처)는 보내지 않아요. 닉네임·좌석·상영관만 오가요. */
 var MQ=(function(){
-  var NS='oncinema-watcha-2027/v1/',BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt','wss://test.mosquitto.org:8081/mqtt'];
+  var NS='oncinema-watcha-2027/v1/',BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://test.mosquitto.org:8081/mqtt','wss://broker.hivemq.com:8884/mqtt'];
   var cid=null;try{cid=localStorage.getItem('oc-cid')}catch(e){}if(!cid||!/^oc[a-z0-9]{6,20}$/.test(cid)){cid='oc'+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);try{localStorage.setItem('oc-cid',cid)}catch(e){}}
-  var ws=null,up=false,bi=0,buf=new Uint8Array(0),pid=1,ping=null,retry=null;
-  var me={},peers={},bk={},peerCb=[],connCb=[],evCb={},pubT=null,hb=null,fireT=null,lastJoin={};
+  var me={},peers={},bk={},peerCb=[],connCb=[],evCb={},pubT=null,fireT=null,lastJoin={},wasUp=false;
   var enc=new TextEncoder(),dec=new TextDecoder();
   function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()}
   function hk(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return (h>>>0).toString(36)}
   function vlen(n){var o=[];do{var b=n%128;n=Math.floor(n/128);if(n>0)b|=128;o.push(b)}while(n>0);return o}
   function str(s){var b=enc.encode(s);return [b.length>>8,b.length&255].concat(Array.from(b))}
   function pkt(h,body){return new Uint8Array([h].concat(vlen(body.length),body))}
-  function send(u){try{if(ws&&ws.readyState===1)ws.send(u)}catch(e){}}
-  function publish(topic,obj,retain){var pl=obj==null?[]:Array.from(enc.encode(JSON.stringify(obj)));send(pkt(0x30|(retain?1:0),str(topic).concat(pl)))}
-  function subscribe(t){var id=pid++;send(pkt(0x82,[id>>8,id&255].concat(str(t),[0])))}
-  function connect(){clearTimeout(retry);var url=BROKERS[bi%BROKERS.length];try{ws=new WebSocket(url,['mqtt'])}catch(e){fail();return}ws.binaryType='arraybuffer';buf=new Uint8Array(0);
-    var to=setTimeout(function(){if(!up){try{ws.close()}catch(e){}}},9000);
-    ws.onopen=function(){var willT=str(NS+'p/'+cid),will=[0,0];// 빈 retained → 나가면 내 상태 지워짐
-      var flags=0x02|0x04|0x20;// clean session + will + will retain
-      var body=[0,4,77,81,84,84,4,flags,0,45].concat(str(cid),willT,will);send(pkt(0x10,body))};
-    ws.onmessage=function(e){var a=new Uint8Array(e.data),n=new Uint8Array(buf.length+a.length);n.set(buf);n.set(a,buf.length);buf=n;parse()};
-    ws.onclose=function(){clearTimeout(to);var was=up;up=false;clearInterval(ping);if(was)connCb.forEach(function(f){try{f(false)}catch(x){}});fail()};
-    ws.onerror=function(){}}
-  function fail(){bi++;clearTimeout(retry);retry=setTimeout(connect,up?1000:Math.min(15000,1500*bi))}
-  function parse(){while(buf.length>=2){var mul=1,len=0,i=1,b;do{if(i>=buf.length)return;b=buf[i++];len+=(b&127)*mul;mul*=128}while(b&128);if(buf.length<i+len)return;var h=buf[0],p=buf.slice(i,i+len);buf=buf.slice(i+len);onPkt(h,p)}}
-  function onPkt(h,p){var t=h>>4;
-    if(t===2){if(p[1]!==0){try{ws.close()}catch(e){}return}up=true;bi=0;subscribe(NS+'p/+');subscribe(NS+'bk/'+today()+'/#');subscribe(NS+'e');clearInterval(ping);ping=setInterval(function(){send(new Uint8Array([0xC0,0]))},20000);pubMe();connCb.forEach(function(f){try{f(true)}catch(x){}});fire()}
+  /* 공개 서버 3곳에 동시에 붙어요: 한 곳이 막혀도 나머지로 서로 보여요 */
+  var C=BROKERS.map(function(u){return {u:u,ws:null,up:false,buf:new Uint8Array(0),ping:null,tries:0}});
+  function anyUp(){return C.some(function(c){return c.up})}
+  function upChanged(){var u=anyUp();if(u!==wasUp){wasUp=u;connCb.forEach(function(f){try{f(u)}catch(x){}})}}
+  function sendTo(c,u){try{if(c.ws&&c.ws.readyState===1&&c.up)c.ws.send(u)}catch(e){}}
+  function sendAll(u){C.forEach(function(c){sendTo(c,u)})}
+  function pubPkt(topic,obj,retain){var pl=obj==null?[]:Array.from(enc.encode(JSON.stringify(obj)));return pkt(0x30|(retain?1:0),str(topic).concat(pl))}
+  function connect(c){var ws;try{ws=new WebSocket(c.u,['mqtt'])}catch(e){again(c);return}c.ws=ws;ws.binaryType='arraybuffer';c.buf=new Uint8Array(0);
+    ws.onopen=function(){var flags=0x02|0x04|0x20;var body=[0,4,77,81,84,84,4,flags,0,45].concat(str(cid),str(NS+'p/'+cid),[0,0]);try{ws.send(pkt(0x10,body))}catch(e){}};
+    ws.onmessage=function(e){var a=new Uint8Array(e.data),n=new Uint8Array(c.buf.length+a.length);n.set(c.buf);n.set(a,c.buf.length);c.buf=n;parse(c)};
+    ws.onclose=function(){c.up=false;clearInterval(c.ping);upChanged();again(c)};ws.onerror=function(){}}
+  function again(c){c.tries++;setTimeout(function(){connect(c)},Math.min(30000,2000*c.tries))}
+  function parse(c){while(c.buf.length>=2){var mul=1,len=0,i=1,b;do{if(i>=c.buf.length)return;b=c.buf[i++];len+=(b&127)*mul;mul*=128}while(b&128);if(c.buf.length<i+len)return;var h=c.buf[0],p=c.buf.slice(i,i+len);c.buf=c.buf.slice(i+len);onPkt(c,h,p)}}
+  function onPkt(c,h,p){var t=h>>4;
+    if(t===2){if(p[1]!==0){try{c.ws.close()}catch(e){}return}c.up=true;c.tries=0;[NS+'p/+',NS+'bk/'+today()+'/#',NS+'e'].forEach(function(tp,k){c.ws.send(pkt(0x82,[0,k+1].concat(str(tp),[0])))});clearInterval(c.ping);c.ping=setInterval(function(){try{c.ws.send(new Uint8Array([0xC0,0]))}catch(e){}},20000);sendTo(c,pubPkt(NS+'p/'+cid,{p:me,at:Date.now()},true));Object.keys(mine).forEach(function(k){sendTo(c,mine[k])});upChanged();fire()}
     else if(t===3){var tl=(p[0]<<8)|p[1],topic=dec.decode(p.slice(2,2+tl)),off=2+tl;if(h&6)off+=2;var raw=p.slice(off),d=null;if(raw.length){try{d=JSON.parse(dec.decode(raw))}catch(e){return}}onMsg(topic,d)}}
   function onMsg(topic,d){var r=topic.slice(NS.length);
-    if(r.indexOf('p/')===0){var id=r.slice(2);if(id===cid)return;if(!d||!d.p){if(peers[id]){delete peers[id];fire()}return}var isNew=!peers[id];peers[id]={at:+d.at||Date.now(),p:d.p};if(isNew)lastJoin[id]=1;fire()}
+    if(r.indexOf('p/')===0){var id=r.slice(2);if(id===cid)return;if(!d||!d.p){if(peers[id]){delete peers[id];fire()}return}var at=+d.at||0;if(Date.now()-at>150000)return;var isNew=!peers[id];if(!isNew&&peers[id].at>at)return;peers[id]={at:at,p:d.p};if(isNew)lastJoin[id]=1;fire()}
     else if(r.indexOf('bk/')===0){if(!d||typeof d.k!=='string'||typeof d.s!=='string')return;(bk[d.k]=bk[d.k]||{})[d.s]={n:String(d.n||'관객').slice(0,10),c:d.c,at:+d.at||0};fire()}
-    else if(r==='e'){if(!d||d.c===cid||typeof d.t!=='string')return;(evCb[d.t]||[]).forEach(function(f){try{f({data:d.d,isMe:false,peer:d.c})}catch(x){}})}}
-  function list(){var now=Date.now(),out=[{peer:cid,isMe:true,kind:'viewer',presence:me}];Object.keys(peers).forEach(function(id){var q=peers[id];if(now-q.at>45000){delete peers[id];return}out.push({peer:id,isMe:false,kind:'viewer',presence:q.p})});return out}
+    else if(r==='e'){if(!d||d.c===cid||typeof d.t!=='string'||seen[d.i])return;seen[d.i]=1;(evCb[d.t]||[]).forEach(function(f){try{f({data:d.d,isMe:false,peer:d.c})}catch(x){}})}}
+  var seen={},mine={};
+  function list(){var now=Date.now(),out=[{peer:cid,isMe:true,kind:'viewer',presence:me}];Object.keys(peers).forEach(function(id){var q=peers[id];if(now-q.at>150000){delete peers[id];return}out.push({peer:id,isMe:false,kind:'viewer',presence:q.p})});return out}
   function fire(){clearTimeout(fireT);fireT=setTimeout(function(){var joined=Object.keys(lastJoin).map(function(id){return peers[id]?{peer:id,isMe:false,kind:'viewer',presence:peers[id].p}:null}).filter(Boolean);lastJoin={};var ch={peers:list(),joined:joined};peerCb.forEach(function(f){try{f(ch)}catch(x){}})},150)}
-  function pubMe(){if(!up)return;publish(NS+'p/'+cid,{p:me,at:Date.now()},true)}
-  hb=setInterval(function(){pubMe();fire()},12000);
-  addEventListener('pagehide',function(){try{publish(NS+'p/'+cid,null,true);send(new Uint8Array([0xE0,0]))}catch(e){}});
+  function pubMe(){sendAll(pubPkt(NS+'p/'+cid,{p:me,at:Date.now()},true))}
+  setInterval(function(){pubMe();fire()},10000);
+  addEventListener('pagehide',function(){sendAll(pubPkt(NS+'p/'+cid,null,true));sendAll(new Uint8Array([0xE0,0]))});
   var room={presence:function(p){Object.keys(p||{}).forEach(function(k){me[k]=p[k]});clearTimeout(pubT);pubT=setTimeout(pubMe,120);fire();return Promise.resolve()},
     onPeers:function(cb){peerCb.push(cb);fire()},onConnection:function(cb){connCb.push(cb)},
-    on:function(t,cb){(evCb[t]=evCb[t]||[]).push(cb)},emit:function(t,d){if(up)publish(NS+'e',{t:t,d:d,c:cid},false);(evCb[t]||[]).forEach(function(f){try{f({data:d,isMe:true})}catch(x){}});return Promise.resolve()},
-    connected:function(){return up}};
-  function book(key,seat,name){if(!key||!seat)return;var k=String(key),s=String(seat);(bk[k]=bk[k]||{})[s]={n:name,c:cid,at:Date.now()};var go=function(){publish(NS+'bk/'+today()+'/'+hk(k)+'/'+s,{k:k,s:s,n:String(name||'관객').slice(0,10),c:cid,at:Date.now()},true)};if(up)go();else{var t=setInterval(function(){if(up){clearInterval(t);go()}},1000)}}
+    on:function(t,cb){(evCb[t]=evCb[t]||[]).push(cb)},emit:function(t,d){sendAll(pubPkt(NS+'e',{t:t,d:d,c:cid,i:cid+Date.now()+Math.random()},false));(evCb[t]||[]).forEach(function(f){try{f({data:d,isMe:true})}catch(x){}});return Promise.resolve()},
+    connected:function(){return anyUp()}};
+  function book(key,seat,name){if(!key||!seat)return;var k=String(key),s=String(seat);(bk[k]=bk[k]||{})[s]={n:name,c:cid,at:Date.now()};var tp=NS+'bk/'+today()+'/'+hk(k)+'/'+s;mine[tp]=pubPkt(tp,{k:k,s:s,n:String(name||'관객').slice(0,10),c:cid,at:Date.now()},true);sendAll(mine[tp]);fire()}
   function booked(key){return bk[key]||{}}
-  connect();
-  return {room:room,book:book,booked:booked,cid:cid,up:function(){return up}};
+  C.forEach(connect);
+  return {room:room,book:book,booked:booked,cid:cid,up:anyUp};
 })();
 
 function use(n){try{if(window.claude&&window.claude.use)return window.claude.use(n).catch(function(){return null})}catch(e){}if(n==='room')return Promise.resolve(MQ.room);return Promise.resolve(null)}
