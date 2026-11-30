@@ -1227,7 +1227,7 @@ function updateCam(dt){var walking=G.me&&G.me.userData.path.length>1;if(G.me)G.m
   G.cam.lookAt(G.camLook)}
 var lastT=0,running=false;
 var lumC=null,lumT=0,lumV=.4;function screenLum(now){if(now-lumT<250)return lumV;lumT=now;try{if(!lumC){lumC=document.createElement('canvas');lumC.width=8;lumC.height=4}var x=lumC.getContext('2d');var src=(G.videoOn&&vid.readyState>=2)?vid:(G.smat.map&&G.smat.map.image);if(!src)return lumV;x.drawImage(src,0,0,8,4);var d=x.getImageData(0,0,8,4).data,t=0;for(var i=0;i<d.length;i+=4)t+=(d[i]*.3+d[i+1]*.59+d[i+2]*.11);lumV=t/(32*255)}catch(e){}return lumV}
-function drawSides(){var X=G.sx;if(++X.f%2)return;var playing=S.stage==='playing';
+function drawSides(){var X=G.sx;if(++X.f%2)return;var playing=S.stage==='playing'||(adOn&&adFile&&G.videoOn);
   var seg=Math.round(1600*PR);
   X.cv.forEach(function(cv,k){var x=cv.getContext('2d'),W=cv.width,H=cv.height;x.fillStyle='#000';x.fillRect(0,0,W,H);
     if(playing&&G.panoOK&&PANO){x.drawImage(PANO,k===0?0:PANO.width-seg,0,seg,860,0,0,W,H);
@@ -1455,7 +1455,7 @@ function lockDIY(){var b=S.booking;if(!b)return;$('#fTitle').value=b.film.t;$('#
 function lobbyCounts(){HALL_ORDER.forEach(function(h){var n=S.peers.filter(function(p){return p.kind==='viewer'&&p.presence&&p.presence.hall===h}).length;var el=$('#cnt-'+h);if(el)el.textContent='지금 입장한 관객 '+n+'명'})}
 
 /* ================= 입장 흐름 ================= */
-function enterHall(h,filmId,opt){opt=opt||{};setLayout(h);S.hall=h;S.film=(filmId&&typeof filmId==='object')?filmId:filmById(filmId||HALLS[h].film);S.seat=null;S.sel=null;S.presetSeat=opt.seat||null;document.body.classList.remove('cinema');$('#whereBtn').hidden=true;$('#titlecard').classList.remove('on');S.stage='curtain';S.pull=0;S.localMode=false;S.rvShown=false;
+function enterHall(h,filmId,opt){opt=opt||{};try{$('#snackM').hidden=true}catch(e){}setLayout(h);S.hall=h;S.film=(filmId&&typeof filmId==='object')?filmId:filmById(filmId||HALLS[h].film);S.seat=null;S.sel=null;S.presetSeat=opt.seat||null;document.body.classList.remove('cinema');$('#whereBtn').hidden=true;$('#titlecard').classList.remove('on');S.stage='curtain';S.pull=0;S.localMode=false;S.rvShown=false;
   if(G){buildHall(h);Object.keys(G.avatars).forEach(function(k){G.scene.remove(G.avatars[k])});G.avatars={};if(G.me)G.scene.remove(G.me);G.me=makeAvatar(S.style,null);G.scene.add(G.me);placeEntry(G.me);G.mode='over';var ff=foodOf();if(ff&&S.order.pick!=='seat'){giveFood(G.me,ff);fpFood(ff)}else fpFood(null);if(G.staff){G.scene.remove(G.staff);G.staff=null}G.seatFood=null;presence({food:(ff&&S.order.pick!=='seat')?((ff.pop?'p':'')+(ff.snack?'s':'')+(ff.drink?'d':'')):null});G.camPos.set(0,rowY(LY.rows-1)+5.2,rowZ(LY.rows-1)+1.4);G.camLook.set(0,5.6,0);G.videoOn=false;G.smat.map=G.stex;G.smat.needsUpdate=true}
   $('#hcName').textContent=HALLS[h].name;$('#hcName').className=HALLS[h].cls;$('#hcFilm').textContent=S.film.t;$('#hcSeat').textContent='좌석 미정';if(G){G.fill=true;var fb=$('#fillBtn');fb.setAttribute('aria-pressed',G.fill?'true':'false');fb.textContent=G.fill?'스크린 가득':'극장 시야'}try{$('#credIn').value=(S.live[h]&&S.live[h].credits)||''}catch(e){}$('#endcard').hidden=true;$('#booking').hidden=true;
   var vt=$('#valTxt');vt.textContent='';vt.appendChild(document.createTextNode(HALLS[h].full));var bb=document.createElement('b');bb.textContent='《'+S.film.t+'》';vt.appendChild(bb);
