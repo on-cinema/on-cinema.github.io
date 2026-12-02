@@ -1833,9 +1833,26 @@ function hlsAttach(src){if(window.__hls){try{__hls.destroy()}catch(e){}window.__
 function playFilmFile(f){if(!G)return;cinemaSound(S.hall);if(vid.__src!==f.video){vid.__src=f.video;hlsAttach(f.video)}G.videoOn=true;G.smat.map=G.stex;G.smat.needsUpdate=true;$('#nowTxt').textContent='상영 중 · 《'+f.t+'》';
   var go=function(){var off=S.t0?(Date.now()-S.t0)/1000:0;if(off>0.8&&isFinite(vid.duration)&&off<vid.duration-1){try{vid.currentTime=off}catch(e){}}vid.muted=false;vid.play().then(function(){$('#soundBtn').hidden=true}).catch(function(){vid.muted=true;vid.play().catch(function(){});$('#soundBtn').hidden=false})};
   if(vid.readyState>=1)go();else vid.addEventListener('loadedmetadata',go,{once:true})}
-var vbg=null;function drawVideoFrame(V){V=V||vid;if(V.readyState<2)return;var x=G.sctx,W=1600,H=860,vw0=V.videoWidth||4,vh0=V.videoHeight||3,vw=vw0,vh=vh0,cx0=0,cy0=0,k=(V===vid&&S.film&&S.film.crop&&!S.localMode&&!adOn)?S.film.crop:0;if(k){if(vw0/k<vh0){vh=vw0/k;cy0=(vh0-vh)/2}else if(vh0*k<vw0){vw=vh0*k;cx0=(vw0-vw)/2}}if(V===vid&&S.stage==='playing'&&!S.localMode)maskTo(vw/vh);var cr=Math.min(W/vw,H/vh),cw=vw*cr,ch=vh*cr;
+var vbg=null;/* ===== 스크린X 옆벽: 영상 복제 없이 '사람을 지운 배경'으로 이어 붙이기 =====
+   컷마다 미리 만든 배경 조각(sx_<id>.jpg + sx_<id>.json)을 그 컷이 나오는 동안 옆벽에 깔아요.
+   사람이 화면을 채우는 컷은 배경을 안 쓰고, 화면 가장자리 색이 은은하게 번지는 빛만 보여요. */
+var SXD={};
+function sxGet(id){if(!id)return null;var D=SXD[id];if(D)return D.ok?D:null;D=SXD[id]={ok:false};var im=new Image();im.onload=function(){D.img=im;if(D.meta)D.ok=true};im.onerror=function(){};im.src='sx_'+id+'.jpg';fetch('sx_'+id+'.json',{cache:'no-cache'}).then(function(r){return r.ok?r.json():null}).then(function(j){if(j){D.meta=j;if(D.img)D.ok=true}}).catch(function(){});return null}
+function sxShot(m,t){var a=m.shots,lo=0,hi=a.length-1;while(lo<hi){var mid=(lo+hi+1)>>1;if(a[mid][0]<=t)lo=mid;else hi=mid-1}return a[lo]}
+function sxSides(px,V,vx,vy,cw,ch,PW,H,cx0,cy0,vw,vh){
+  var sw=PW-vx-cw,tc=G._sxc||(G._sxc=document.createElement('canvas'));if(tc.width!==2){tc.width=2;tc.height=6}var tx=tc.getContext('2d',{willReadFrequently:true});
+  try{tx.drawImage(V,cx0,cy0,vw*.12,vh,0,0,1,6);tx.drawImage(V,cx0+vw*.88,cy0,vw*.12,vh,1,0,1,6)}catch(e){return}
+  var lum=0;try{var dd=tx.getImageData(0,0,2,6).data;for(var i=0;i<dd.length;i+=4)lum+=.299*dd[i]+.587*dd[i+1]+.114*dd[i+2];lum/=12}catch(e){lum=80}
+  px.save();px.globalAlpha=.55;px.drawImage(tc,0,0,1,6,0,vy,vx,ch);px.drawImage(tc,1,0,1,6,vx+cw,vy,sw,ch);px.restore();
+  var id=V===ivid?'intro':((adOn&&adFile)?'ad':(S.film&&S.film.id)),D=sxGet(id);if(!D)return;
+  var sh=sxShot(D.meta,V.currentTime||0),tile=sh?sh[2]:-1,now=performance.now(),st=G._sxs||(G._sxs={id:null,tile:-1,prev:-1,t:0});
+  if(st.id!==id||st.tile!==tile){st.prev=(st.id===id)?st.tile:-1;st.id=id;st.tile=tile;st.t=now}
+  var k=Math.min(1,(now-st.t)/450),M=D.meta,br=Math.max(.35,Math.min(1,sh&&sh[3]?lum/sh[3]:1));
+  var put=function(ti,al){if(ti<0||al<=0)return;var r=Math.floor(ti*2/M.cols),c=(ti*2)%M.cols;px.save();px.globalAlpha=al*br;px.drawImage(D.img,c*M.tw,r*M.th,M.tw,M.th,0,vy,vx,ch);px.drawImage(D.img,(c+1)*M.tw,r*M.th,M.tw,M.th,vx+cw,vy,sw,ch);px.restore()};
+  put(st.prev,1-k);put(tile,k)}
+function drawVideoFrame(V){V=V||vid;if(V.readyState<2)return;var x=G.sctx,W=1600,H=860,vw0=V.videoWidth||4,vh0=V.videoHeight||3,vw=vw0,vh=vh0,cx0=0,cy0=0,k=(V===vid&&S.film&&S.film.crop&&!S.localMode&&!adOn)?S.film.crop:0;if(k){if(vw0/k<vh0){vh=vw0/k;cy0=(vh0-vh)/2}else if(vh0*k<vw0){vw=vh0*k;cx0=(vw0-vw)/2}}if(V===vid&&S.stage==='playing'&&!S.localMode)maskTo(vw/vh);var cr=Math.min(W/vw,H/vh),cw=vw*cr,ch=vh*cr;
   if(G.sx){var px=panoCtx(),PW=PANO.width;px.fillStyle='#000';px.fillRect(0,0,PW,H);var vx=(PW-cw)/2,vy=(H-ch)/2;
-    var sideWl=vx,sideWr=PW-vx-cw,stripW=vw*.3;px.save();px.globalAlpha=.9;px.drawImage(V,cx0,cy0,stripW,vh,0,vy,sideWl,ch);px.drawImage(V,cx0+vw-stripW,cy0,stripW,vh,vx+cw,vy,sideWr,ch);px.restore();var gL=px.createLinearGradient(vx,0,0,0);gL.addColorStop(0,'rgba(0,0,0,0)');gL.addColorStop(.45,'rgba(0,0,0,.12)');gL.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gL;px.fillRect(0,0,vx,H);
+    sxSides(px,V,vx,vy,cw,ch,PW,H,cx0,cy0,vw,vh);var gL=px.createLinearGradient(vx,0,0,0);gL.addColorStop(0,'rgba(0,0,0,0)');gL.addColorStop(.45,'rgba(0,0,0,.12)');gL.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gL;px.fillRect(0,0,vx,H);
     var gR=px.createLinearGradient(vx+cw,0,PW,0);gR.addColorStop(0,'rgba(0,0,0,0)');gR.addColorStop(.45,'rgba(0,0,0,.12)');gR.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gR;px.fillRect(vx+cw,0,PW-vx-cw,H);
     px.drawImage(V,cx0,cy0,vw,vh,vx,vy,cw,ch);panoFront(x);G.panoOK=true}
   else if(G.masked){x.drawImage(V,cx0,cy0,vw,vh,0,0,W,H)}else{x.fillStyle='#000';x.fillRect(0,0,W,H);x.drawImage(V,cx0,cy0,vw,vh,(W-cw)/2,(H-ch)/2,cw,ch)}G.stex.needsUpdate=true}
