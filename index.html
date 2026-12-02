@@ -1834,13 +1834,7 @@ function playFilmFile(f){if(!G)return;cinemaSound(S.hall);if(vid.__src!==f.video
   if(vid.readyState>=1)go();else vid.addEventListener('loadedmetadata',go,{once:true})}
 var vbg=null;function drawVideoFrame(){if(vid.readyState<2)return;var x=G.sctx,W=1600,H=860,vw0=vid.videoWidth||4,vh0=vid.videoHeight||3,vw=vw0,vh=vh0,cx0=0,cy0=0,k=(S.film&&S.film.crop&&!S.localMode&&!adOn)?S.film.crop:0;if(k){if(vw0/k<vh0){vh=vw0/k;cy0=(vh0-vh)/2}else if(vh0*k<vw0){vw=vh0*k;cx0=(vw0-vw)/2}}if(S.stage==='playing'&&!S.localMode)maskTo(vw/vh);var cr=Math.min(W/vw,H/vh),cw=vw*cr,ch=vh*cr;
   if(G.sx){var px=panoCtx(),PW=PANO.width;px.fillStyle='#000';px.fillRect(0,0,PW,H);var vx=(PW-cw)/2,vy=(H-ch)/2;
-    var tc=G._tc||(G._tc=document.createElement('canvas'));if(tc.width!==20){tc.width=20;tc.height=12}var tx=tc.getContext('2d');
-    tx.drawImage(vid,cx0,cy0,vw*.4,vh,0,0,20,12);px.save();px.globalAlpha=.9;px.translate(vx,0);px.scale(-1,1);px.drawImage(tc,0,0,20,12,0,-H*.05,vx,H*1.1);px.restore();
-    tx.drawImage(vid,cx0+vw*.6,cy0,vw*.4,vh,0,0,20,12);px.save();px.globalAlpha=.9;px.translate(PW,0);px.scale(-1,1);px.drawImage(tc,0,0,20,12,0,-H*.05,PW-vx-cw,H*1.1);px.restore();
-    var sw=vw*.3,seg=Math.min(vx,sw*cr*1.25);
-    px.save();px.translate(vx,0);px.scale(-1,1);px.drawImage(vid,cx0,cy0,sw,vh,0,vy,seg,ch);px.restore();
-    px.save();px.translate(vx+cw,0);px.scale(-1,1);px.drawImage(vid,cx0+vw-sw,cy0,sw,vh,-seg,vy,seg,ch);px.restore();
-    var gL=px.createLinearGradient(vx,0,0,0);gL.addColorStop(0,'rgba(0,0,0,0)');gL.addColorStop(.45,'rgba(0,0,0,.12)');gL.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gL;px.fillRect(0,0,vx,H);
+    var sideWl=vx,sideWr=PW-vx-cw,stripW=vw*.3;px.save();px.globalAlpha=.9;px.filter='blur(10px)';px.drawImage(vid,cx0,cy0,stripW,vh,0,vy,sideWl,ch);px.drawImage(vid,cx0+vw-stripW,cy0,stripW,vh,vx+cw,vy,sideWr,ch);px.restore();var gL=px.createLinearGradient(vx,0,0,0);gL.addColorStop(0,'rgba(0,0,0,0)');gL.addColorStop(.45,'rgba(0,0,0,.12)');gL.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gL;px.fillRect(0,0,vx,H);
     var gR=px.createLinearGradient(vx+cw,0,PW,0);gR.addColorStop(0,'rgba(0,0,0,0)');gR.addColorStop(.45,'rgba(0,0,0,.12)');gR.addColorStop(1,'rgba(0,0,0,.5)');px.fillStyle=gR;px.fillRect(vx+cw,0,PW-vx-cw,H);
     px.drawImage(vid,cx0,cy0,vw,vh,vx,vy,cw,ch);panoFront(x);G.panoOK=true}
   else if(G.masked){x.drawImage(vid,cx0,cy0,vw,vh,0,0,W,H)}else{x.fillStyle='#000';x.fillRect(0,0,W,H);x.drawImage(vid,cx0,cy0,vw,vh,(W-cw)/2,(H-ch)/2,cw,ch)}G.stex.needsUpdate=true}
